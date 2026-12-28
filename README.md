@@ -1,4 +1,4 @@
-# ha-sharklocal
+# Shark Local Home Assistant Integration
 
 <!-- [![Open your Home Assistant instance and show the add integration dialog with a specific integration pre-selected.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start?domain=sharklocal) -->
 
