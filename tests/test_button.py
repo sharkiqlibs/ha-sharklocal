@@ -1,0 +1,35 @@
+"""Tests for Shark Local buttons."""
+
+from unittest.mock import patch
+
+
+async def test_explore_and_reprobe_buttons(hass, mock_entry, fake_client) -> None:
+    """Create buttons and execute explore press."""
+    mock_entry.add_to_hass(hass)
+    with (
+        patch(
+            "custom_components.sharklocal._build_runtime_client",
+            return_value=fake_client,
+        ),
+        patch(
+            "custom_components.sharklocal.button.async_reprobe_entry"
+        ) as reprobe_mock,
+    ):
+        assert await hass.config_entries.async_setup(mock_entry.entry_id)
+        await hass.async_block_till_done()
+
+        await hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": "button.explore"},
+            blocking=True,
+        )
+        fake_client.explore.assert_awaited()
+
+        await hass.services.async_call(
+            "button",
+            "press",
+            {"entity_id": "button.re_probe"},
+            blocking=True,
+        )
+        reprobe_mock.assert_awaited_once()
