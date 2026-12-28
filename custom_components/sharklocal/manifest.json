@@ -3,6 +3,7 @@
   "name": "Shark Local",
   "codeowners": ["@funkybunch"],
   "config_flow": true,
+  "categories": ["appliances_cleaning.cleaning"],
   "documentation": "https://github.com/sharkiqlibs/ha-sharklocal",
   "integration_type": "device",
   "iot_class": "local_polling",
