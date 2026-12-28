@@ -1,0 +1,85 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect to Shark vacuum",
+        "description": "Enter the vacuum local IP address.\n\nExample: {example}\n\nIf setup fails, gather diagnostics and file an issue: {issue_tracker}\n\nSanitized diagnostics: {diagnostic_report}",
+        "data": {
+          "host": "Host or IP address"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Shark vacuum",
+        "description": "Update the host and optionally re-probe mappings.",
+        "data": {
+          "host": "Host or IP address",
+          "reprobe": "Probe mappings now"
+        }
+      }
+    },
+    "error": {
+      "invalid_host": "Host must be a valid IP address.",
+      "cannot_connect": "Could not connect to the vacuum."
+    }
+  },
+  "entity": {
+    "vacuum": {
+      "vacuum": {
+        "name": "Vacuum"
+      }
+    },
+    "sensor": {
+      "battery": {
+        "name": "Battery"
+      },
+      "detailed_mode": {
+        "name": "Detailed operating mode"
+      },
+      "wifi_rssi": {
+        "name": "Wi-Fi signal"
+      },
+      "wifi_ssid": {
+        "name": "Wi-Fi network"
+      }
+    },
+    "binary_sensor": {
+      "charging": {
+        "name": "Charging"
+      },
+      "cleaning": {
+        "name": "Cleaning"
+      }
+    },
+    "button": {
+      "explore": {
+        "name": "Explore"
+      },
+      "reprobe": {
+        "name": "Re-probe"
+      }
+    },
+    "event": {
+      "event": {
+        "name": "Vacuum event"
+      }
+    }
+  },
+  "services": {
+    "reprobe": {
+      "name": "Re-probe",
+      "description": "Re-probe mappings and reload one or more Shark Local entries.",
+      "fields": {
+        "entry_id": {
+          "name": "Config entry ID",
+          "description": "Optional entry ID; if omitted, all Shark Local entries are re-probed."
+        }
+      }
+    }
+  },
+  "issues": {
+    "mapping_not_found": {
+      "title": "Stored mapping no longer available",
+      "description": "A previously saved mapping could not be loaded: {error}. Run the Re-probe control to select a supported mapping."
+    }
+  }
+}
