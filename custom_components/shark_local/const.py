@@ -2,7 +2,7 @@
 
 from datetime import timedelta
 
-DOMAIN = "sharklocal"
+DOMAIN = "shark_local"
 DEFAULT_NAME = "Shark Vacuum"
 MANUFACTURER = "Shark"
 

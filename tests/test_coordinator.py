@@ -1,6 +1,6 @@
 """Tests for Shark Local coordinator behavior."""
 
-from custom_components.sharklocal.coordinator import SharkLocalCoordinator
+from custom_components.shark_local.coordinator import SharkLocalCoordinator
 
 
 async def test_coordinator_first_refresh(hass, fake_client) -> None:

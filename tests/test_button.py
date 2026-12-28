@@ -8,11 +8,11 @@ async def test_explore_and_reprobe_buttons(hass, mock_entry, fake_client) -> Non
     mock_entry.add_to_hass(hass)
     with (
         patch(
-            "custom_components.sharklocal._build_runtime_client",
+            "custom_components.shark_local._build_runtime_client",
             return_value=fake_client,
         ),
         patch(
-            "custom_components.sharklocal.button.async_reprobe_entry"
+            "custom_components.shark_local.button.async_reprobe_entry"
         ) as reprobe_mock,
     ):
         assert await hass.config_entries.async_setup(mock_entry.entry_id)

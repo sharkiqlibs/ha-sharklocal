@@ -10,7 +10,7 @@ async def test_vacuum_state_mapping(hass, mock_entry, fake_client) -> None:
     fake_client.get_status.return_value = VacuumStatus(mode=VacuumMode.CLEANING)
     mock_entry.add_to_hass(hass)
     with patch(
-        "custom_components.sharklocal._build_runtime_client",
+        "custom_components.shark_local._build_runtime_client",
         return_value=fake_client,
     ):
         assert await hass.config_entries.async_setup(mock_entry.entry_id)
@@ -25,7 +25,7 @@ async def test_vacuum_commands_refresh(hass, mock_entry, fake_client) -> None:
     """Call command methods through the client."""
     mock_entry.add_to_hass(hass)
     with patch(
-        "custom_components.sharklocal._build_runtime_client",
+        "custom_components.shark_local._build_runtime_client",
         return_value=fake_client,
     ):
         assert await hass.config_entries.async_setup(mock_entry.entry_id)

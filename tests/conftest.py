@@ -7,7 +7,7 @@ import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from sharklocal import DeviceInfo, ProbeResult, VacuumEvent, VacuumMode, VacuumStatus
 
-from custom_components.sharklocal.const import (
+from custom_components.shark_local.const import (
     CONF_MQTT_MAPPING,
     CONF_REST_MAPPING,
     DOMAIN,

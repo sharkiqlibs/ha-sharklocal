@@ -4,15 +4,6 @@ from dataclasses import dataclass
 import logging
 from typing import Any
 
-from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import CONF_HOST, Platform
-from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import (
-    ConfigEntryError,
-    ConfigEntryNotReady,
-    HomeAssistantError,
-)
-from homeassistant.helpers import issue_registry as ir
 from sharklocal import (
     ActionNotSupportedError,
     ConnectError,
@@ -23,6 +14,16 @@ from sharklocal import (
     list_mqtt_mappings,
     list_rest_mappings,
 )
+
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST, Platform
+from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import (
+    ConfigEntryError,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
+from homeassistant.helpers import issue_registry as ir
 
 from .const import (
     CONF_MQTT_MAPPING,

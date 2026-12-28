@@ -2,7 +2,7 @@
 
 from unittest.mock import AsyncMock, patch
 
-from custom_components.sharklocal.const import DOMAIN
+from custom_components.shark_local.const import DOMAIN
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST
 
@@ -12,15 +12,15 @@ async def test_user_flow_success(hass, fake_probe, fake_client) -> None:
     fake_client.probe.return_value = fake_probe
     with (
         patch(
-            "custom_components.sharklocal.config_flow.VacuumClient",
+            "custom_components.shark_local.config_flow.VacuumClient",
             return_value=fake_client,
         ),
         patch(
-            "custom_components.sharklocal.config_flow.list_rest_mappings",
+            "custom_components.shark_local.config_flow.list_rest_mappings",
             return_value=["sharkiq_v2", "sharkiq_v1"],
         ),
         patch(
-            "custom_components.sharklocal.config_flow.list_mqtt_mappings",
+            "custom_components.shark_local.config_flow.list_mqtt_mappings",
             return_value=["sharkiq_v1"],
         ),
     ):
@@ -58,19 +58,19 @@ async def test_user_flow_collects_diagnostics_when_probe_fails(
 
     with (
         patch(
-            "custom_components.sharklocal.config_flow.VacuumClient",
+            "custom_components.shark_local.config_flow.VacuumClient",
             return_value=fake_client,
         ),
         patch(
-            "custom_components.sharklocal.config_flow.list_rest_mappings",
+            "custom_components.shark_local.config_flow.list_rest_mappings",
             return_value=["sharkiq_v2"],
         ),
         patch(
-            "custom_components.sharklocal.config_flow.list_mqtt_mappings",
+            "custom_components.shark_local.config_flow.list_mqtt_mappings",
             return_value=["sharkiq_v1"],
         ),
         patch(
-            "custom_components.sharklocal.config_flow.run_test_logic",
+            "custom_components.shark_local.config_flow.run_test_logic",
             AsyncMock(return_value={"host": "192.168.1.50"}),
         ),
     ):

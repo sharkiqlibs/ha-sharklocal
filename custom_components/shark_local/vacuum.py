@@ -1,11 +1,12 @@
 """Vacuum entities for Shark Local."""
 
+from sharklocal import VacuumMode
+
 from homeassistant.components.vacuum import StateVacuumEntity, VacuumEntityFeature
 from homeassistant.components.vacuum.const import VacuumActivity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from sharklocal import VacuumMode
 
 from .coordinator import SharkLocalCoordinator
 from .entity import SharkLocalEntity

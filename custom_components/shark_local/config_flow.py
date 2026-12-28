@@ -7,10 +7,6 @@ import re
 from typing import Any
 
 import probatio
-
-from homeassistant.config_entries import ConfigFlow
-from homeassistant.const import CONF_HOST
-from homeassistant.helpers.device_registry import format_mac
 from sharklocal import (
     ActionNotSupportedError,
     ConnectError,
@@ -23,6 +19,10 @@ from sharklocal import (
     list_rest_mappings,
 )
 from sharklocal.__main__ import run_test_logic
+
+from homeassistant.config_entries import ConfigFlow
+from homeassistant.const import CONF_HOST
+from homeassistant.helpers.device_registry import format_mac
 
 from .const import (
     CONF_MQTT_MAPPING,

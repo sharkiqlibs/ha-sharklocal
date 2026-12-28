@@ -1,6 +1,6 @@
 # Shark Local Home Assistant Integration
 
-<!-- [![Open your Home Assistant instance and show the add integration dialog with a specific integration pre-selected.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start?domain=sharklocal) -->
+<!-- [![Open your Home Assistant instance and show the add integration dialog with a specific integration pre-selected.](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start?domain=shark_local) -->
 
 [![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?category=integration&repository=ha-sharklocal&owner=sharkiqlibs)
 
@@ -32,7 +32,7 @@ Compatibility is limited to models listed in the `sharklocal` compatibility matr
 
 You can re-probe mapping support after updates with:
 
-- the `sharklocal.reprobe` action,
+- the `shark_local.reprobe` action,
 - the per-device **Re-probe** diagnostic button,
 - reconfigure flow (optional probe on save).
 

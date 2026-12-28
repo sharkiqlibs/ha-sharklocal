@@ -4,8 +4,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 import logging
 
-from homeassistant.core import HomeAssistant
-from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from sharklocal import (
     ActionNotSupportedError,
     CommandError,
@@ -16,6 +14,9 @@ from sharklocal import (
     VacuumEvent,
     VacuumStatus,
 )
+
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .const import DETAILS_UPDATE_INTERVAL, STATUS_UPDATE_INTERVAL
 
