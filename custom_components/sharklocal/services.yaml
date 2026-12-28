@@ -1,0 +1,10 @@
+reprobe:
+  name: Re-probe
+  description: Re-probe Shark Local transport mappings for one or all configured vacuums.
+  fields:
+    entry_id:
+      name: Config entry ID
+      description: Optional config entry ID to re-probe. If omitted, all Shark Local entries are re-probed.
+      required: false
+      selector:
+        text:
