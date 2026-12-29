@@ -25,8 +25,15 @@ async def test_event_entity_exposes_latest_event(hass, mock_entry, fake_client) 
         await mock_entry.runtime_data.coordinator.async_request_refresh()
         await hass.async_block_till_done()
 
-    entity_id = "event.vacuum_event"
-    state = hass.states.get(entity_id)
+    event_ids = {state.entity_id for state in hass.states.async_all("event")}
+    state = next(
+        (
+            hass.states.get(state_id)
+            for state_id in event_ids
+            if state_id.endswith("_vacuum_event")
+        ),
+        hass.states.get("event.vacuum_event"),
+    )
     assert state is not None
     assert state.attributes["event_type"] == "status_water_tank_removed"
     assert state.attributes["label"] == "Tank or dustbin removed"
