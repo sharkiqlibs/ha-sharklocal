@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "Connect to Shark vacuum",
-        "description": "Enter the vacuum local IP address.\n\nExample: {example}\n\nIf setup fails, gather diagnostics and file an issue: {issue_tracker}\n\nSanitized diagnostics: {diagnostic_report}",
+        "description": "Enter the vacuum local host or IP address.\n\nExample: {example}\n\nIf setup fails, gather diagnostics and file an issue: {issue_tracker}\n\nSanitized diagnostics: {diagnostic_report}",
         "data": {
           "host": "Host or IP address"
         }
@@ -18,7 +18,7 @@
       }
     },
     "error": {
-      "invalid_host": "Host must be a valid IP address.",
+      "invalid_host": "Host must be a valid host name or IP address.",
       "cannot_connect": "Could not connect to the vacuum."
     }
   },

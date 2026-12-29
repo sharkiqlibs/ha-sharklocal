@@ -49,11 +49,11 @@ async def test_user_flow_success(hass, fake_probe, fake_client) -> None:
         ),
         patch(
             "custom_components.shark_local.config_flow.list_rest_mappings",
-            return_value=["sharkiq_v2", "sharkiq_v1"],
+            AsyncMock(return_value=["sharkiq_v2", "sharkiq_v1"]),
         ),
         patch(
             "custom_components.shark_local.config_flow.list_mqtt_mappings",
-            return_value=["sharkiq_v1"],
+            AsyncMock(return_value=["sharkiq_v1"]),
         ),
     ):
         result = await hass.config_entries.flow.async_init(
@@ -80,6 +80,45 @@ async def test_user_flow_rejects_invalid_host(hass) -> None:
     assert result["errors"] == {"base": "invalid_host"}
 
 
+async def test_user_flow_accepts_hostname(hass, fake_probe, fake_client) -> None:
+    """Accept local DNS hostnames."""
+    fake_client.probe.return_value = fake_probe
+    with patch(
+        "custom_components.shark_local.config_flow.VacuumClient",
+        return_value=fake_client,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_USER},
+            data={CONF_HOST: "vacuum-example.lan"},
+        )
+
+    assert result["type"] == "create_entry"
+    assert result["data"]["host"] == "vacuum-example.lan"
+
+
+async def test_user_flow_mqtt_only_probe_succeeds(hass, fake_client) -> None:
+    """Allow setup when only MQTT mapping is reachable."""
+    fake_client.probe.return_value = SimpleNamespace(
+        is_connected=True,
+        rest_mapping=None,
+        mqtt_mapping="sharkiq_v1",
+    )
+    with patch(
+        "custom_components.shark_local.config_flow.VacuumClient",
+        return_value=fake_client,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_USER},
+            data={CONF_HOST: "192.168.1.50"},
+        )
+
+    assert result["type"] == "create_entry"
+    assert result["data"]["rest_mapping"] is None
+    assert result["data"]["mqtt_mapping"] == "sharkiq_v1"
+
+
 async def test_user_flow_collects_diagnostics_when_probe_fails(
     hass, fake_probe, fake_client
 ) -> None:
@@ -95,11 +134,11 @@ async def test_user_flow_collects_diagnostics_when_probe_fails(
         ),
         patch(
             "custom_components.shark_local.config_flow.list_rest_mappings",
-            return_value=["sharkiq_v2"],
+            AsyncMock(return_value=["sharkiq_v2"]),
         ),
         patch(
             "custom_components.shark_local.config_flow.list_mqtt_mappings",
-            return_value=["sharkiq_v1"],
+            AsyncMock(return_value=["sharkiq_v1"]),
         ),
         patch(
             "custom_components.shark_local.config_flow.run_test_logic",
@@ -200,7 +239,7 @@ async def test_reconfigure_shows_form_and_rejects_host(hass, mock_entry) -> None
         invalid = await hass.config_entries.flow.async_init(
             DOMAIN,
             context=context,
-            data={CONF_HOST: "invalid"},
+            data={CONF_HOST: "bad host"},
         )
 
     assert initial["type"] == "form"
@@ -323,17 +362,21 @@ async def test_probe_host_ignores_unsupported_details(
 
 
 @pytest.mark.parametrize(
-    ("mac_address", "expected"),
+    ("mac_address", "host", "expected"),
     [
-        ("AA:BB:CC:DD:EE:FF", "mac-aa:bb:cc:dd:ee:ff"),
-        (None, "host-example.invalid"),
+        ("AA:BB:CC:DD:EE:FF", "example.invalid", "mac-aa:bb:cc:dd:ee:ff"),
+        (None, "example.invalid", "host-example.invalid"),
+        (None, "vacuum-example.lan", "host-vacuum-example.lan"),
     ],
 )
-def test_unique_id_helpers(mac_address, expected) -> None:
+def test_unique_id_helpers(mac_address, host, expected) -> None:
     """Build stable unique IDs and validate host inputs."""
-    assert _build_unique_id("example.invalid", mac_address) == expected
+    assert _build_unique_id(host, mac_address) == expected
     assert _is_valid_host("192.168.1.50")
-    assert not _is_valid_host("example.invalid")
+    assert _is_valid_host("example.invalid")
+    assert _is_valid_host("vacuum-example.lan")
+    assert not _is_valid_host("bad host")
+    assert not _is_valid_host("-badhost")
 
 
 @pytest.mark.parametrize(
@@ -413,11 +456,11 @@ async def test_mapping_lists_are_cached_within_one_flow(
         ),
         patch(
             "custom_components.shark_local.config_flow.list_rest_mappings",
-            return_value=["sharkiq_v2", "sharkiq_v1"],
+            AsyncMock(return_value=["sharkiq_v2", "sharkiq_v1"]),
         ) as rest_mappings,
         patch(
             "custom_components.shark_local.config_flow.list_mqtt_mappings",
-            return_value=["sharkiq_v1"],
+            AsyncMock(return_value=["sharkiq_v1"]),
         ) as mqtt_mappings,
         patch(
             "custom_components.shark_local.config_flow._async_sanitized_diagnostics",
@@ -441,5 +484,5 @@ async def test_mapping_lists_are_cached_within_one_flow(
     assert first["type"] == "form"
     assert first["errors"] == {"base": "cannot_connect"}
     assert second["type"] == "create_entry"
-    rest_mappings.assert_called_once()
-    mqtt_mappings.assert_called_once()
+    rest_mappings.assert_awaited_once()
+    mqtt_mappings.assert_awaited_once()

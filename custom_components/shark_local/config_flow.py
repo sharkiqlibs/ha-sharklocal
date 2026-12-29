@@ -1,5 +1,6 @@
 """Config flow for Shark Local."""
 
+import asyncio
 import ipaddress
 import json
 import logging
@@ -38,6 +39,9 @@ from .const import (
 
 _LOGGER = logging.getLogger(__name__)
 _IP_RE = re.compile(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")
+_HOSTNAME_RE = re.compile(
+    r"^(?=.{1,253}$)(?!-)(?:[A-Za-z0-9-]{1,63}(?<!-)\.)*[A-Za-z0-9-]{1,63}(?<!-)$"
+)
 
 
 class SharkLocalConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -161,8 +165,9 @@ class SharkLocalConfigFlow(ConfigFlow, domain=DOMAIN):
     async def _async_get_mappings(self) -> tuple[list[str], list[str]]:
         """Return cached mapping lists for this flow."""
         if self._rest_mappings_cache is None or self._mqtt_mappings_cache is None:
-            rest_mappings, mqtt_mappings = await self.hass.async_add_executor_job(
-                _load_mappings
+            rest_mappings, mqtt_mappings = await asyncio.gather(
+                list_rest_mappings(),
+                list_mqtt_mappings(),
             )
             self._rest_mappings_cache = rest_mappings
             self._mqtt_mappings_cache = mqtt_mappings
@@ -176,6 +181,11 @@ async def _async_probe_host(
     mqtt_mappings: list[str] | None = None,
 ) -> tuple[ProbeResult, DeviceInfo | None, DeviceInfo | None]:
     """Probe a host and return mapping plus optional metadata."""
+    if rest_mappings is None:
+        rest_mappings = await list_rest_mappings()
+    if mqtt_mappings is None:
+        mqtt_mappings = await list_mqtt_mappings()
+
     client = await hass.async_add_executor_job(
         _build_probe_client,
         host,
@@ -206,19 +216,12 @@ async def _async_probe_host(
         await client.close()
 
 
-def _load_mappings() -> tuple[list[str], list[str]]:
-    """Load available mapping IDs from the library."""
-    return list_rest_mappings(), list_mqtt_mappings()
-
-
 def _build_probe_client(
     host: str,
-    rest_mappings: list[str] | None = None,
-    mqtt_mappings: list[str] | None = None,
+    rest_mappings: list[str],
+    mqtt_mappings: list[str],
 ) -> VacuumClient:
-    """Create a probe client using provided or discovered mappings."""
-    if rest_mappings is None or mqtt_mappings is None:
-        rest_mappings, mqtt_mappings = _load_mappings()
+    """Create a probe client using provided mapping lists."""
     return VacuumClient(
         host,
         rest_mappings=rest_mappings,
@@ -231,7 +234,7 @@ def _is_valid_host(host: str) -> bool:
     try:
         ipaddress.ip_address(host)
     except ValueError:
-        return False
+        return _HOSTNAME_RE.fullmatch(host) is not None
     return True
 
 

@@ -129,7 +129,14 @@ async def async_reprobe_entry(hass: HomeAssistant, entry_id: str) -> ProbeResult
         raise HomeAssistantError(f"Entry '{entry_id}' was not found for {DOMAIN}")
 
     host = entry.data[CONF_HOST]
-    client = await hass.async_add_executor_job(_build_reprobe_client, host)
+    rest_mappings = await list_rest_mappings()
+    mqtt_mappings = await list_mqtt_mappings()
+    client = await hass.async_add_executor_job(
+        _build_reprobe_client,
+        host,
+        rest_mappings,
+        mqtt_mappings,
+    )
     try:
         probe = await client.probe()
         if not probe.is_connected:
@@ -163,12 +170,16 @@ def _build_runtime_client(entry: ConfigEntry) -> VacuumClient:
     )
 
 
-def _build_reprobe_client(host: str) -> VacuumClient:
+def _build_reprobe_client(
+    host: str,
+    rest_mappings: list[str],
+    mqtt_mappings: list[str],
+) -> VacuumClient:
     """Create a probe client using discovered mappings."""
     return VacuumClient(
         host,
-        rest_mappings=list_rest_mappings(),
-        mqtt_mappings=list_mqtt_mappings(),
+        rest_mappings=rest_mappings,
+        mqtt_mappings=mqtt_mappings,
     )
 
 

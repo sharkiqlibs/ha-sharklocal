@@ -17,7 +17,7 @@ Compatibility is limited to models listed in the `sharklocal` compatibility matr
 ## Setup notes
 
 - Configure one Shark Local config entry per vacuum.
-- Use a local host/IP address reachable from Home Assistant.
+- Use a local host/IP address reachable from Home Assistant (for example, `192.168.1.50` or `vacuum-example.local`).
 - Shark Local can use REST and/or MQTT transports through `sharklocal`.
 - The integration polls status and subscribes to MQTT status updates when available.
 
