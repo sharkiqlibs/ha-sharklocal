@@ -40,3 +40,8 @@ You can re-probe mapping support after updates with:
 
 - Firmware upgrades are not reported or performed.
 - Not all models can be controlled locally, and firmware updates can break local control at any time. We cannot recommend making purchase decisions based off of the state of this project.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development setup, style, testing,
+and linting instructions.

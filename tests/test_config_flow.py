@@ -1,8 +1,28 @@
 """Tests for Shark Local config flow."""
 
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, Mock, patch
 
-from custom_components.shark_local.const import DOMAIN
+import pytest
+from sharklocal import (
+    ActionNotSupportedError,
+    ConnectError,
+    MappingNotFoundError,
+    SharklocalError,
+)
+
+from custom_components.shark_local.config_flow import (
+    SharkLocalConfigFlow,
+    _async_probe_host,
+    _async_sanitized_diagnostics,
+    _build_unique_id,
+    _is_valid_host,
+)
+from custom_components.shark_local.const import (
+    CONF_MQTT_MAPPING,
+    CONF_REPROBE,
+    CONF_REST_MAPPING,
+    DOMAIN,
+)
 from homeassistant import config_entries
 from homeassistant.const import CONF_HOST
 
@@ -82,3 +102,256 @@ async def test_user_flow_collects_diagnostics_when_probe_fails(
 
     assert result["type"] == "form"
     assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_user_flow_shows_initial_form(hass) -> None:
+    """Show an unsubmitted setup form."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={"source": config_entries.SOURCE_USER},
+    )
+
+    assert result["type"] == "form"
+    assert result["errors"] == {}
+
+
+@pytest.mark.parametrize("error", [ConnectError("offline"), SharklocalError("bad")])
+async def test_user_flow_handles_probe_errors(hass, error) -> None:
+    """Show a connect error when probing raises."""
+    with patch(
+        "custom_components.shark_local.config_flow._async_probe_host",
+        AsyncMock(side_effect=error),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_USER},
+            data={CONF_HOST: "192.168.1.50"},
+        )
+
+    assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_user_flow_falls_back_to_host_unique_id(
+    hass, fake_probe, fake_client
+) -> None:
+    """Use the host when probe metadata has no MAC address."""
+    fake_client.probe.return_value = fake_probe
+    fake_client.supported_actions = Mock(return_value={"get_robot_id"})
+    fake_client.get_device_info.return_value = None
+
+    with patch(
+        "custom_components.shark_local.config_flow.VacuumClient",
+        return_value=fake_client,
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_USER},
+            data={CONF_HOST: "192.168.1.50"},
+        )
+
+    assert result["type"] == "create_entry"
+    assert result["result"].unique_id == "host-192.168.1.50"
+
+
+async def test_reconfigure_updates_host_without_probe(hass, mock_entry) -> None:
+    """Update only the host when mapping reprobe is disabled."""
+    mock_entry.add_to_hass(hass)
+
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN,
+        context={
+            "source": config_entries.SOURCE_RECONFIGURE,
+            "entry_id": mock_entry.entry_id,
+        },
+        data={CONF_HOST: "192.168.1.51", CONF_REPROBE: False},
+    )
+
+    assert result["type"] == "abort"
+    assert mock_entry.data[CONF_HOST] == "192.168.1.51"
+    assert mock_entry.data[CONF_REST_MAPPING] == "sharkiq_v2"
+
+
+async def test_reconfigure_shows_form_and_rejects_host(hass, mock_entry) -> None:
+    """Show the reconfigure form and reject malformed hosts."""
+    mock_entry.add_to_hass(hass)
+    context = {
+        "source": config_entries.SOURCE_RECONFIGURE,
+        "entry_id": mock_entry.entry_id,
+    }
+
+    with patch.object(
+        SharkLocalConfigFlow,
+        "add_suggested_values_to_schema",
+        lambda self, schema, suggested: schema,
+    ):
+        initial = await hass.config_entries.flow.async_init(DOMAIN, context=context)
+        invalid = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context=context,
+            data={CONF_HOST: "invalid"},
+        )
+
+    assert initial["type"] == "form"
+    assert invalid["errors"] == {"base": "invalid_host"}
+
+
+@pytest.mark.parametrize(
+    ("side_effect", "connected"),
+    [
+        (ConnectError("offline"), None),
+        (SharklocalError("failed"), None),
+        (None, False),
+        (None, True),
+    ],
+)
+async def test_reconfigure_reprobe_outcomes(
+    hass, mock_entry, fake_probe, side_effect, connected
+) -> None:
+    """Handle failed, disconnected, and successful re-probes."""
+    mock_entry.add_to_hass(hass)
+    if connected is False:
+        fake_probe.rest_mapping = None
+        fake_probe.mqtt_mapping = None
+    result_probe = (fake_probe, None, None)
+
+    with (
+        patch(
+            "custom_components.shark_local.config_flow._async_probe_host",
+            AsyncMock(side_effect=side_effect, return_value=result_probe),
+        ),
+        patch.object(
+            SharkLocalConfigFlow,
+            "add_suggested_values_to_schema",
+            lambda self, schema, suggested: schema,
+        ),
+    ):
+        result = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={
+                "source": config_entries.SOURCE_RECONFIGURE,
+                "entry_id": mock_entry.entry_id,
+            },
+            data={CONF_HOST: "192.168.1.51", CONF_REPROBE: True},
+        )
+
+    if connected:
+        assert result["type"] == "abort"
+        assert mock_entry.data[CONF_REST_MAPPING] == fake_probe.rest_mapping
+        assert mock_entry.data[CONF_MQTT_MAPPING] == fake_probe.mqtt_mapping
+    else:
+        assert result["errors"] == {"base": "cannot_connect"}
+
+
+async def test_probe_host_returns_disconnected_probe(fake_probe, fake_client) -> None:
+    """Stop after a disconnected probe and always close the client."""
+    fake_probe.rest_mapping = None
+    fake_probe.mqtt_mapping = None
+    fake_client.probe.return_value = fake_probe
+
+    with patch(
+        "custom_components.shark_local.config_flow.VacuumClient",
+        return_value=fake_client,
+    ):
+        probe, device_info, wifi = await _async_probe_host("192.168.1.50")
+
+    assert probe is fake_probe
+    assert device_info is wifi is None
+    fake_client.close.assert_awaited_once()
+
+
+async def test_probe_host_without_optional_actions(fake_probe, fake_client) -> None:
+    """Return a connected probe when no optional metadata is available."""
+    fake_client.probe.return_value = fake_probe
+    fake_client.supported_actions = Mock(return_value=set())
+
+    with patch(
+        "custom_components.shark_local.config_flow.VacuumClient",
+        return_value=fake_client,
+    ):
+        probe, device_info, wifi = await _async_probe_host("192.168.1.50")
+
+    assert probe is fake_probe
+    assert device_info is wifi is None
+
+
+@pytest.mark.parametrize(
+    "missing_action",
+    ["get_robot_id", "get_wifi_status"],
+)
+async def test_probe_host_ignores_unsupported_details(
+    fake_probe, fake_client, missing_action
+) -> None:
+    """Continue when one optional metadata action is unsupported."""
+    fake_client.probe.return_value = fake_probe
+    fake_client.supported_actions = Mock(
+        return_value={"get_robot_id", "get_wifi_status"}
+    )
+    getattr(
+        fake_client,
+        "get_device_info" if missing_action == "get_robot_id" else "get_wifi_status",
+    ).side_effect = ActionNotSupportedError("unsupported")
+
+    with patch(
+        "custom_components.shark_local.config_flow.VacuumClient",
+        return_value=fake_client,
+    ):
+        probe, device_info, wifi = await _async_probe_host("192.168.1.50")
+
+    assert probe is fake_probe
+    if missing_action == "get_robot_id":
+        assert device_info is None
+        assert wifi is not None
+    else:
+        assert device_info is not None
+        assert wifi is None
+
+
+@pytest.mark.parametrize(
+    ("mac_address", "expected"),
+    [
+        ("AA:BB:CC:DD:EE:FF", "mac-aa:bb:cc:dd:ee:ff"),
+        (None, "host-example.invalid"),
+    ],
+)
+def test_unique_id_helpers(mac_address, expected) -> None:
+    """Build stable unique IDs and validate host inputs."""
+    assert _build_unique_id("example.invalid", mac_address) == expected
+    assert _is_valid_host("192.168.1.50")
+    assert not _is_valid_host("example.invalid")
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ConnectError("offline"),
+        MappingNotFoundError("missing"),
+        SharklocalError("failed"),
+    ],
+)
+async def test_diagnostics_handles_library_errors(error) -> None:
+    """Return a sanitized diagnostic failure message."""
+    with patch(
+        "custom_components.shark_local.config_flow.run_test_logic",
+        AsyncMock(side_effect=error),
+    ):
+        report = await _async_sanitized_diagnostics("192.168.1.50")
+
+    assert report == f"Diagnostic generation failed: {error}"
+
+
+async def test_diagnostics_redacts_host_and_other_ips() -> None:
+    """Redact the configured host and all embedded addresses."""
+    with patch(
+        "custom_components.shark_local.config_flow.run_test_logic",
+        AsyncMock(
+            return_value={
+                "host": "192.168.1.50",
+                "gateway": "10.0.0.1",
+            }
+        ),
+    ):
+        report = await _async_sanitized_diagnostics("192.168.1.50")
+
+    assert "<redacted-host>" in report
+    assert "<redacted-ip>" in report
+    assert "192.168.1.50" not in report

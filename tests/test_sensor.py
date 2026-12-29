@@ -1,6 +1,15 @@
 """Tests for Shark Local sensors."""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+from sharklocal import DeviceInfo
+
+from custom_components.shark_local.coordinator import SharkLocal, SharkLocalCoordinator
+from custom_components.shark_local.sensor import (
+    SharkWifiRssiSensor,
+    SharkWifiSsidSensor,
+    async_setup_entry,
+)
 
 
 async def test_sensor_entities(hass, mock_entry, fake_client) -> None:
@@ -18,3 +27,58 @@ async def test_sensor_entities(hass, mock_entry, fake_client) -> None:
     assert battery is not None
     assert mode is not None
     assert battery.state == "92"
+
+
+async def test_sensor_setup_without_wifi_action(hass, mock_entry) -> None:
+    """Add only core sensors when Wi-Fi is unsupported."""
+    mock_entry.runtime_data = type(
+        "Runtime",
+        (),
+        {
+            "coordinator": type("Coordinator", (), {"actions": set()})(),
+            "device_unique_id": "device-id",
+        },
+    )()
+    add_entities = Mock()
+
+    await async_setup_entry(hass, mock_entry, add_entities)
+
+    assert len(add_entities.call_args.args[0]) == 2
+
+
+def test_wifi_sensors_without_data(hass, mock_entry, fake_client, fake_status) -> None:
+    """Report unavailable Wi-Fi values until metadata is present."""
+    coordinator = SharkLocalCoordinator(hass, "192.168.1.50", fake_client)
+    coordinator.async_set_updated_data(
+        SharkLocal(
+            status=fake_status,
+            device_info=None,
+            wifi=None,
+            events=[],
+        )
+    )
+
+    rssi = SharkWifiRssiSensor(coordinator, mock_entry, "device-id")
+    ssid = SharkWifiSsidSensor(coordinator, mock_entry, "device-id")
+
+    assert rssi.native_value is None
+    assert ssid.native_value is None
+
+
+def test_wifi_sensor_values(hass, mock_entry, fake_client, fake_status) -> None:
+    """Return normalized Wi-Fi metadata."""
+    coordinator = SharkLocalCoordinator(hass, "192.168.1.50", fake_client)
+    coordinator.async_set_updated_data(
+        SharkLocal(
+            status=fake_status,
+            device_info=None,
+            wifi=DeviceInfo(ssid="robot-net", rssi=-50),
+            events=[],
+        )
+    )
+
+    rssi = SharkWifiRssiSensor(coordinator, mock_entry, "device-id")
+    ssid = SharkWifiSsidSensor(coordinator, mock_entry, "device-id")
+
+    assert rssi.native_value == -50
+    assert ssid.native_value == "robot-net"

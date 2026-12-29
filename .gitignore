@@ -224,3 +224,5 @@ __marimo__/
 
 # Shark Local
 samples/
+coverage.json
+coverage.xml
