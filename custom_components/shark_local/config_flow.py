@@ -124,7 +124,7 @@ class SharkLocalConfigFlow(ConfigFlow, domain=DOMAIN):
                             rest_mappings=rest_mappings,
                             mqtt_mappings=mqtt_mappings,
                         )
-                    except (ConnectError, SharklocalError):
+                    except ConnectError, SharklocalError:
                         errors["base"] = "cannot_connect"
                     else:
                         if not probe.is_connected:

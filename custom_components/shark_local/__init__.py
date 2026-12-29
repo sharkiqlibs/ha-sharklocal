@@ -107,7 +107,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SharkLocalConfigEntry) -
 
     try:
         await coordinator.async_start_monitoring()
-    except (ConnectError, ActionNotSupportedError, SharklocalError):
+    except ConnectError, ActionNotSupportedError, SharklocalError:
         _LOGGER.debug("MQTT monitoring unavailable for entry %s", entry.entry_id)
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
@@ -135,8 +135,9 @@ async def async_reprobe_entry(hass: HomeAssistant, entry_id: str) -> ProbeResult
         if not probe.is_connected:
             raise HomeAssistantError("Re-probe found no working REST or MQTT mapping")
 
-        if isinstance(entry.runtime_data, SharkLocalRuntimeData):
-            await entry.runtime_data.async_shutdown()
+        runtime_data = getattr(entry, "runtime_data", None)
+        if isinstance(runtime_data, SharkLocalRuntimeData):
+            await runtime_data.async_shutdown()
 
         hass.config_entries.async_update_entry(
             entry,

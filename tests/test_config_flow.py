@@ -273,7 +273,9 @@ async def test_probe_host_returns_disconnected_probe(
     fake_client.close.assert_awaited_once()
 
 
-async def test_probe_host_without_optional_actions(hass, fake_probe, fake_client) -> None:
+async def test_probe_host_without_optional_actions(
+    hass, fake_probe, fake_client
+) -> None:
     """Return a connected probe when no optional metadata is available."""
     fake_client.probe.return_value = fake_probe
     fake_client.supported_actions = Mock(return_value=set())
@@ -371,7 +373,9 @@ async def test_diagnostics_redacts_host_and_other_ips() -> None:
     assert "192.168.1.50" not in report
 
 
-async def test_probe_host_builds_client_in_executor(hass, fake_probe, fake_client) -> None:
+async def test_probe_host_builds_client_in_executor(
+    hass, fake_probe, fake_client
+) -> None:
     """Create the client in the executor before async probing."""
     fake_client.probe.return_value = fake_probe
     executor = AsyncMock(return_value=fake_client)

@@ -219,7 +219,9 @@ async def test_reprobe_shuts_down_existing_runtime(
     fake_client.close.assert_awaited_once()
 
 
-async def test_setup_entry_builds_client_in_executor(hass, mock_entry, fake_client) -> None:
+async def test_setup_entry_builds_client_in_executor(
+    hass, mock_entry, fake_client
+) -> None:
     """Build the runtime client via executor before async setup work."""
     executor = AsyncMock(return_value=fake_client)
 
