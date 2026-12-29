@@ -20,18 +20,27 @@ async def test_explore_and_reprobe_buttons(hass, mock_entry, fake_client) -> Non
         assert await hass.config_entries.async_setup(mock_entry.entry_id)
         await hass.async_block_till_done()
 
+        button_ids = {state.entity_id for state in hass.states.async_all("button")}
+        explore_entity_id = next(
+            (state_id for state_id in button_ids if state_id.endswith("_explore")),
+            "button.explore",
+        )
         await hass.services.async_call(
             "button",
             "press",
-            {"entity_id": "button.explore"},
+            {"entity_id": explore_entity_id},
             blocking=True,
         )
         fake_client.explore.assert_awaited()
 
+        reprobe_entity_id = next(
+            (state_id for state_id in button_ids if state_id.endswith("_re_probe")),
+            "button.re_probe",
+        )
         await hass.services.async_call(
             "button",
             "press",
-            {"entity_id": "button.re_probe"},
+            {"entity_id": reprobe_entity_id},
             blocking=True,
         )
         reprobe_mock.assert_awaited_once()
