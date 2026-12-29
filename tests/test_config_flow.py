@@ -1,5 +1,6 @@
 """Tests for Shark Local config flow."""
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
@@ -14,6 +15,7 @@ from custom_components.shark_local.config_flow import (
     SharkLocalConfigFlow,
     _async_probe_host,
     _async_sanitized_diagnostics,
+    _build_probe_client,
     _build_unique_id,
     _is_valid_host,
 )
@@ -252,7 +254,9 @@ async def test_reconfigure_reprobe_outcomes(
         assert result["errors"] == {"base": "cannot_connect"}
 
 
-async def test_probe_host_returns_disconnected_probe(fake_probe, fake_client) -> None:
+async def test_probe_host_returns_disconnected_probe(
+    hass, fake_probe, fake_client
+) -> None:
     """Stop after a disconnected probe and always close the client."""
     fake_probe.rest_mapping = None
     fake_probe.mqtt_mapping = None
@@ -262,14 +266,14 @@ async def test_probe_host_returns_disconnected_probe(fake_probe, fake_client) ->
         "custom_components.shark_local.config_flow.VacuumClient",
         return_value=fake_client,
     ):
-        probe, device_info, wifi = await _async_probe_host("192.168.1.50")
+        probe, device_info, wifi = await _async_probe_host(hass, "192.168.1.50")
 
     assert probe is fake_probe
     assert device_info is wifi is None
     fake_client.close.assert_awaited_once()
 
 
-async def test_probe_host_without_optional_actions(fake_probe, fake_client) -> None:
+async def test_probe_host_without_optional_actions(hass, fake_probe, fake_client) -> None:
     """Return a connected probe when no optional metadata is available."""
     fake_client.probe.return_value = fake_probe
     fake_client.supported_actions = Mock(return_value=set())
@@ -278,7 +282,7 @@ async def test_probe_host_without_optional_actions(fake_probe, fake_client) -> N
         "custom_components.shark_local.config_flow.VacuumClient",
         return_value=fake_client,
     ):
-        probe, device_info, wifi = await _async_probe_host("192.168.1.50")
+        probe, device_info, wifi = await _async_probe_host(hass, "192.168.1.50")
 
     assert probe is fake_probe
     assert device_info is wifi is None
@@ -289,7 +293,7 @@ async def test_probe_host_without_optional_actions(fake_probe, fake_client) -> N
     ["get_robot_id", "get_wifi_status"],
 )
 async def test_probe_host_ignores_unsupported_details(
-    fake_probe, fake_client, missing_action
+    hass, fake_probe, fake_client, missing_action
 ) -> None:
     """Continue when one optional metadata action is unsupported."""
     fake_client.probe.return_value = fake_probe
@@ -305,7 +309,7 @@ async def test_probe_host_ignores_unsupported_details(
         "custom_components.shark_local.config_flow.VacuumClient",
         return_value=fake_client,
     ):
-        probe, device_info, wifi = await _async_probe_host("192.168.1.50")
+        probe, device_info, wifi = await _async_probe_host(hass, "192.168.1.50")
 
     assert probe is fake_probe
     if missing_action == "get_robot_id":
@@ -365,3 +369,73 @@ async def test_diagnostics_redacts_host_and_other_ips() -> None:
     assert "<redacted-host>" in report
     assert "<redacted-ip>" in report
     assert "192.168.1.50" not in report
+
+
+async def test_probe_host_builds_client_in_executor(hass, fake_probe, fake_client) -> None:
+    """Create the client in the executor before async probing."""
+    fake_client.probe.return_value = fake_probe
+    executor = AsyncMock(return_value=fake_client)
+
+    with patch.object(hass, "async_add_executor_job", executor):
+        probe, _, _ = await _async_probe_host(
+            hass,
+            "192.168.1.50",
+            rest_mappings=["sharkiq_v2"],
+            mqtt_mappings=["sharkiq_v1"],
+        )
+
+    assert probe is fake_probe
+    executor.assert_awaited_once_with(
+        _build_probe_client,
+        "192.168.1.50",
+        ["sharkiq_v2"],
+        ["sharkiq_v1"],
+    )
+
+
+async def test_mapping_lists_are_cached_within_one_flow(
+    hass, fake_probe, fake_client
+) -> None:
+    """Cache mapping discovery across retries in the same flow."""
+    fake_client.probe.side_effect = [
+        SimpleNamespace(is_connected=False, rest_mapping=None, mqtt_mapping=None),
+        fake_probe,
+    ]
+
+    with (
+        patch(
+            "custom_components.shark_local.config_flow.VacuumClient",
+            return_value=fake_client,
+        ),
+        patch(
+            "custom_components.shark_local.config_flow.list_rest_mappings",
+            return_value=["sharkiq_v2", "sharkiq_v1"],
+        ) as rest_mappings,
+        patch(
+            "custom_components.shark_local.config_flow.list_mqtt_mappings",
+            return_value=["sharkiq_v1"],
+        ) as mqtt_mappings,
+        patch(
+            "custom_components.shark_local.config_flow._async_sanitized_diagnostics",
+            AsyncMock(return_value="diagnostics"),
+        ),
+    ):
+        initial = await hass.config_entries.flow.async_init(
+            DOMAIN,
+            context={"source": config_entries.SOURCE_USER},
+        )
+        flow_id = initial["flow_id"]
+        first = await hass.config_entries.flow.async_configure(
+            flow_id,
+            user_input={CONF_HOST: "192.168.1.50"},
+        )
+        second = await hass.config_entries.flow.async_configure(
+            flow_id,
+            user_input={CONF_HOST: "192.168.1.50"},
+        )
+
+    assert first["type"] == "form"
+    assert first["errors"] == {"base": "cannot_connect"}
+    assert second["type"] == "create_entry"
+    rest_mappings.assert_called_once()
+    mqtt_mappings.assert_called_once()

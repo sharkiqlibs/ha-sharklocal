@@ -14,6 +14,8 @@ from sharklocal import (
 
 from custom_components.shark_local import (
     SharkLocalRuntimeData,
+    _build_reprobe_client,
+    _build_runtime_client,
     async_reprobe_entry,
     async_setup,
     async_setup_entry,
@@ -215,3 +217,49 @@ async def test_reprobe_shuts_down_existing_runtime(
     assert mock_entry.data["rest_mapping"] == fake_probe.rest_mapping
     assert mock_entry.data["mqtt_mapping"] == fake_probe.mqtt_mapping
     fake_client.close.assert_awaited_once()
+
+
+async def test_setup_entry_builds_client_in_executor(hass, mock_entry, fake_client) -> None:
+    """Build the runtime client via executor before async setup work."""
+    executor = AsyncMock(return_value=fake_client)
+
+    with (
+        patch.object(hass, "async_add_executor_job", executor),
+        patch.object(
+            hass.config_entries,
+            "async_forward_entry_setups",
+            AsyncMock(return_value=True),
+        ),
+        patch(
+            "custom_components.shark_local.SharkLocalCoordinator.async_config_entry_first_refresh",
+            AsyncMock(return_value=None),
+        ),
+        patch(
+            "custom_components.shark_local.SharkLocalCoordinator.async_start_monitoring",
+            AsyncMock(return_value=None),
+        ),
+    ):
+        assert await async_setup_entry(hass, mock_entry)
+
+    executor.assert_awaited_once_with(_build_runtime_client, mock_entry)
+
+
+async def test_reprobe_builds_client_in_executor(
+    hass, mock_entry, fake_probe, fake_client
+) -> None:
+    """Build the probe client via executor before async probing."""
+    mock_entry.add_to_hass(hass)
+    fake_client.probe.return_value = fake_probe
+    executor = AsyncMock(return_value=fake_client)
+
+    with (
+        patch.object(hass, "async_add_executor_job", executor),
+        patch.object(
+            hass.config_entries,
+            "async_reload",
+            AsyncMock(),
+        ),
+    ):
+        assert await async_reprobe_entry(hass, mock_entry.entry_id) is fake_probe
+
+    executor.assert_awaited_once_with(_build_reprobe_client, mock_entry.data["host"])

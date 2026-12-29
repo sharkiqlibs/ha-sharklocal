@@ -25,7 +25,7 @@ async def test_sensor_entities(hass, mock_entry, fake_client) -> None:
     sensor_ids = {state.entity_id for state in hass.states.async_all("sensor")}
     battery = next(
         (
-            hass.states[state_id]
+            hass.states.get(state_id)
             for state_id in sensor_ids
             if state_id.endswith("_battery")
         ),

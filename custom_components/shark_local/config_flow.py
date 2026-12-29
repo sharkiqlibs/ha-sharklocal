@@ -22,6 +22,7 @@ from sharklocal.__main__ import run_test_logic
 
 from homeassistant.config_entries import ConfigFlow
 from homeassistant.const import CONF_HOST
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import format_mac
 
 from .const import (
@@ -47,6 +48,8 @@ class SharkLocalConfigFlow(ConfigFlow, domain=DOMAIN):
     def __init__(self) -> None:
         """Initialize config flow state."""
         self._diagnostic_report = ""
+        self._rest_mappings_cache: list[str] | None = None
+        self._mqtt_mappings_cache: list[str] | None = None
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None):
         """Handle the initial setup step."""
@@ -57,7 +60,13 @@ class SharkLocalConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors["base"] = "invalid_host"
             else:
                 try:
-                    probe, _device_info, wifi = await _async_probe_host(host)
+                    rest_mappings, mqtt_mappings = await self._async_get_mappings()
+                    probe, _device_info, wifi = await _async_probe_host(
+                        self.hass,
+                        host,
+                        rest_mappings=rest_mappings,
+                        mqtt_mappings=mqtt_mappings,
+                    )
                 except ConnectError:
                     errors["base"] = "cannot_connect"
                 except SharklocalError:
@@ -108,8 +117,14 @@ class SharkLocalConfigFlow(ConfigFlow, domain=DOMAIN):
                 data_updates: dict[str, Any] = {CONF_HOST: host}
                 if reprobe:
                     try:
-                        probe, _device_info, _wifi = await _async_probe_host(host)
-                    except ConnectError, SharklocalError:
+                        rest_mappings, mqtt_mappings = await self._async_get_mappings()
+                        probe, _device_info, _wifi = await _async_probe_host(
+                            self.hass,
+                            host,
+                            rest_mappings=rest_mappings,
+                            mqtt_mappings=mqtt_mappings,
+                        )
+                    except (ConnectError, SharklocalError):
                         errors["base"] = "cannot_connect"
                     else:
                         if not probe.is_connected:
@@ -143,15 +158,29 @@ class SharkLocalConfigFlow(ConfigFlow, domain=DOMAIN):
             },
         )
 
+    async def _async_get_mappings(self) -> tuple[list[str], list[str]]:
+        """Return cached mapping lists for this flow."""
+        if self._rest_mappings_cache is None or self._mqtt_mappings_cache is None:
+            rest_mappings, mqtt_mappings = await self.hass.async_add_executor_job(
+                _load_mappings
+            )
+            self._rest_mappings_cache = rest_mappings
+            self._mqtt_mappings_cache = mqtt_mappings
+        return self._rest_mappings_cache, self._mqtt_mappings_cache
+
 
 async def _async_probe_host(
+    hass: HomeAssistant,
     host: str,
+    rest_mappings: list[str] | None = None,
+    mqtt_mappings: list[str] | None = None,
 ) -> tuple[ProbeResult, DeviceInfo | None, DeviceInfo | None]:
     """Probe a host and return mapping plus optional metadata."""
-    client = VacuumClient(
+    client = await hass.async_add_executor_job(
+        _build_probe_client,
         host,
-        rest_mappings=list_rest_mappings(),
-        mqtt_mappings=list_mqtt_mappings(),
+        rest_mappings,
+        mqtt_mappings,
     )
     try:
         probe = await client.probe()
@@ -175,6 +204,26 @@ async def _async_probe_host(
         return probe, device_info, wifi
     finally:
         await client.close()
+
+
+def _load_mappings() -> tuple[list[str], list[str]]:
+    """Load available mapping IDs from the library."""
+    return list_rest_mappings(), list_mqtt_mappings()
+
+
+def _build_probe_client(
+    host: str,
+    rest_mappings: list[str] | None = None,
+    mqtt_mappings: list[str] | None = None,
+) -> VacuumClient:
+    """Create a probe client using provided or discovered mappings."""
+    if rest_mappings is None or mqtt_mappings is None:
+        rest_mappings, mqtt_mappings = _load_mappings()
+    return VacuumClient(
+        host,
+        rest_mappings=rest_mappings,
+        mqtt_mappings=mqtt_mappings,
+    )
 
 
 def _is_valid_host(host: str) -> bool:
