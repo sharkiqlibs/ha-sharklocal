@@ -35,6 +35,7 @@ async def test_coordinator_deduplicates_events(hass, fake_client) -> None:
     before = len(coordinator.data.events)
     await coordinator.async_request_refresh()
     assert len(coordinator.data.events) == before
+    await coordinator.async_shutdown()
 
 
 async def test_coordinator_monitoring_paths(hass, fake_client) -> None:

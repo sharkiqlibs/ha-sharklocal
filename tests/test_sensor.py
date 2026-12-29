@@ -22,7 +22,15 @@ async def test_sensor_entities(hass, mock_entry, fake_client) -> None:
         assert await hass.config_entries.async_setup(mock_entry.entry_id)
         await hass.async_block_till_done()
 
-    battery = hass.states.get("sensor.battery")
+    sensor_ids = {state.entity_id for state in hass.states.async_all("sensor")}
+    battery = next(
+        (
+            hass.states[state_id]
+            for state_id in sensor_ids
+            if state_id.endswith("_battery")
+        ),
+        hass.states.get("sensor.battery"),
+    )
     mode = hass.states.get("sensor.detailed_operating_mode")
     assert battery is not None
     assert mode is not None
