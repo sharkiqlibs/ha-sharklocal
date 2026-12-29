@@ -1,6 +1,8 @@
 """Tests for Shark Local buttons."""
 
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+from custom_components.shark_local.button import async_setup_entry
 
 
 async def test_explore_and_reprobe_buttons(hass, mock_entry, fake_client) -> None:
@@ -33,3 +35,20 @@ async def test_explore_and_reprobe_buttons(hass, mock_entry, fake_client) -> Non
             blocking=True,
         )
         reprobe_mock.assert_awaited_once()
+
+
+async def test_button_setup_without_explore_action(hass, mock_entry) -> None:
+    """Add only the re-probe button when exploration is unsupported."""
+    mock_entry.runtime_data = type(
+        "Runtime",
+        (),
+        {
+            "coordinator": type("Coordinator", (), {"actions": set()})(),
+            "device_unique_id": "device-id",
+        },
+    )()
+    add_entities = Mock()
+
+    await async_setup_entry(hass, mock_entry, add_entities)
+
+    assert len(add_entities.call_args.args[0]) == 1

@@ -88,7 +88,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: SharkLocalConfigEntry) -
     host = entry.data[CONF_HOST]
 
     try:
-        client = _build_runtime_client(entry)
+        client = await hass.async_add_executor_job(_build_runtime_client, entry)
     except MappingNotFoundError as err:
         _create_mapping_not_found_issue(hass, entry, err)
         raise ConfigEntryError(str(err)) from err
@@ -129,18 +129,22 @@ async def async_reprobe_entry(hass: HomeAssistant, entry_id: str) -> ProbeResult
         raise HomeAssistantError(f"Entry '{entry_id}' was not found for {DOMAIN}")
 
     host = entry.data[CONF_HOST]
-    client = VacuumClient(
+    rest_mappings = await list_rest_mappings()
+    mqtt_mappings = await list_mqtt_mappings()
+    client = await hass.async_add_executor_job(
+        _build_reprobe_client,
         host,
-        rest_mappings=list_rest_mappings(),
-        mqtt_mappings=list_mqtt_mappings(),
+        rest_mappings,
+        mqtt_mappings,
     )
     try:
         probe = await client.probe()
         if not probe.is_connected:
             raise HomeAssistantError("Re-probe found no working REST or MQTT mapping")
 
-        if isinstance(entry.runtime_data, SharkLocalRuntimeData):
-            await entry.runtime_data.async_shutdown()
+        runtime_data = getattr(entry, "runtime_data", None)
+        if isinstance(runtime_data, SharkLocalRuntimeData):
+            await runtime_data.async_shutdown()
 
         hass.config_entries.async_update_entry(
             entry,
@@ -163,6 +167,19 @@ def _build_runtime_client(entry: ConfigEntry) -> VacuumClient:
         entry.data[CONF_HOST],
         rest_mappings=entry.data.get(CONF_REST_MAPPING),
         mqtt_mappings=entry.data.get(CONF_MQTT_MAPPING),
+    )
+
+
+def _build_reprobe_client(
+    host: str,
+    rest_mappings: list[str],
+    mqtt_mappings: list[str],
+) -> VacuumClient:
+    """Create a probe client using discovered mappings."""
+    return VacuumClient(
+        host,
+        rest_mappings=rest_mappings,
+        mqtt_mappings=mqtt_mappings,
     )
 
 
