@@ -103,3 +103,8 @@ def mock_entry() -> MockConfigEntry:
 @pytest.fixture(autouse=True)
 def _auto_enable_custom_integrations(enable_custom_integrations) -> None:
     """Enable loading custom integrations for all tests."""
+
+
+@pytest.fixture(scope="session")
+def mock_bluetooth_adapters() -> None:
+    """Disable the Home Assistant Bluetooth fixture for this non-Bluetooth integration."""
