@@ -78,6 +78,9 @@ Run the complete test suite:
 pytest
 ```
 
+`pytest` prints full per-file coverage directly in the terminal (including
+missing lines) via the default pytest-cov configuration.
+
 Run a single test module or test:
 
 ```bash

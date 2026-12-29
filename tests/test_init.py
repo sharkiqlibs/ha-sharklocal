@@ -255,6 +255,14 @@ async def test_reprobe_builds_client_in_executor(
     executor = AsyncMock(return_value=fake_client)
 
     with (
+        patch(
+            "custom_components.shark_local.list_rest_mappings",
+            AsyncMock(return_value=["sharkiq_v2", "sharkiq_v1"]),
+        ) as rest_mappings,
+        patch(
+            "custom_components.shark_local.list_mqtt_mappings",
+            AsyncMock(return_value=["sharkiq_v1"]),
+        ) as mqtt_mappings,
         patch.object(hass, "async_add_executor_job", executor),
         patch.object(
             hass.config_entries,
@@ -264,4 +272,11 @@ async def test_reprobe_builds_client_in_executor(
     ):
         assert await async_reprobe_entry(hass, mock_entry.entry_id) is fake_probe
 
-    executor.assert_awaited_once_with(_build_reprobe_client, mock_entry.data["host"])
+    rest_mappings.assert_awaited_once()
+    mqtt_mappings.assert_awaited_once()
+    executor.assert_awaited_once_with(
+        _build_reprobe_client,
+        mock_entry.data["host"],
+        ["sharkiq_v2", "sharkiq_v1"],
+        ["sharkiq_v1"],
+    )
