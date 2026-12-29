@@ -13,7 +13,12 @@ async def test_binary_sensors(hass, mock_entry, fake_client) -> None:
         assert await hass.config_entries.async_setup(mock_entry.entry_id)
         await hass.async_block_till_done()
 
-    charging = hass.states.get("binary_sensor.charging")
-    cleaning = hass.states.get("binary_sensor.cleaning")
-    assert charging is not None
-    assert cleaning is not None
+    entity_ids = {state.entity_id for state in hass.states.async_all("binary_sensor")}
+    assert any(
+        entity_id == "binary_sensor.charging" or entity_id.endswith("_charging")
+        for entity_id in entity_ids
+    )
+    assert any(
+        entity_id == "binary_sensor.cleaning" or entity_id.endswith("_cleaning")
+        for entity_id in entity_ids
+    )

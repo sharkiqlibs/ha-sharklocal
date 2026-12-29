@@ -73,6 +73,7 @@ class SharkLocalCoordinator(DataUpdateCoordinator[SharkLocal]):
 
     async def async_shutdown(self) -> None:
         """Close all client resources."""
+        await super().async_shutdown()
         await self.client.close()
 
     def _handle_status_update(self, status: VacuumStatus) -> None:

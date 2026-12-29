@@ -27,6 +27,16 @@ from homeassistant import config_entries
 from homeassistant.const import CONF_HOST
 
 
+@pytest.fixture(autouse=True)
+def mock_runtime_client(fake_client):
+    """Keep config-entry setup mocked for config-flow tests."""
+    with patch(
+        "custom_components.shark_local._build_runtime_client",
+        return_value=fake_client,
+    ):
+        yield
+
+
 async def test_user_flow_success(hass, fake_probe, fake_client) -> None:
     """Create an entry when host probe succeeds."""
     fake_client.probe.return_value = fake_probe
